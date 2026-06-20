@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: bioannot
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: npm run render-build
+    startCommand: npm run start:prod
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_BASE
+        value: /api
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PORT
+        value: "10000"

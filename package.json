@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "render-build": "npm install && VITE_API_BASE=/api npm run build",
+    "start:prod": "node --experimental-sqlite server/src/index.js"
   },
   "dependencies": {
     "konva": "^9.3.6",

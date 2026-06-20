@@ -12,13 +12,57 @@ dist
 dist-ssr
 *.local
 
-# Editor directories and files
+# ── Environment / Secrets ────────────────────────────────────────────
+# .env files contain JWT_SECRET, DB credentials, API keys, etc.
+# NEVER commit these — use .env.example as a template instead.
+.env
+.env.local
+.env.*.local
+.env.production
+.env.staging
+server/.env
+
+# ── Database files ───────────────────────────────────────────────────
+# SQLite DB contains hashed passwords, user data, audit logs, and
+# base64-encoded workspace images — all sensitive.
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# ── SSL / Crypto keys ───────────────────────────────────────────────
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+
+# ── Editor directories and files ────────────────────────────────────
 .vscode/*
 !.vscode/extensions.json
 .idea
-.DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# ── OS artifacts ────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+
+# ── Test / Coverage ─────────────────────────────────────────────────
+coverage
+*.lcov
+.nyc_output
+
+# ── Build caches ────────────────────────────────────────────────────
+.cache
+.parcel-cache
+.vite
+*.tsbuildinfo

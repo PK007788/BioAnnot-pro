@@ -1,5 +1,7 @@
 'use strict';
 const http    = require('node:http');
+const fs      = require('node:fs');
+const path    = require('node:path');
 const crypto  = require('node:crypto');
 const db      = require('./db');
 const { hashPassword, verifyPassword, signToken, verifyToken } = require('./crypto');
@@ -294,6 +296,71 @@ route('GET', '/api/health', async (_req, _params, res) => {
   return send(res, 200, { ok: true, time: new Date().toISOString() });
 });
 
+// ── Static file serving (production) ──────────────────────────────────
+// In production (Render), the server serves the built Vite frontend from
+// the ../dist folder. API routes are handled first; everything else falls
+// back to index.html for client-side routing.
+const DIST_DIR = path.resolve(__dirname, '..', '..', 'dist');
+const MIME_TYPES = {
+  '.html': 'text/html',
+  '.js':   'application/javascript',
+  '.css':  'text/css',
+  '.json': 'application/json',
+  '.png':  'image/png',
+  '.jpg':  'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif':  'image/gif',
+  '.svg':  'image/svg+xml',
+  '.webp': 'image/webp',
+  '.ico':  'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2':'font/woff2',
+  '.ttf':  'font/ttf',
+  '.map':  'application/json',
+};
+
+function serveStatic(pathname, res) {
+  // Prevent directory traversal
+  const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
+  const filePath = path.join(DIST_DIR, safePath);
+
+  // Security: ensure resolved path is still inside DIST_DIR
+  if (!filePath.startsWith(DIST_DIR)) {
+    res.writeHead(403); res.end(); return;
+  }
+
+  try {
+    const stat = fs.statSync(filePath);
+    if (stat.isFile()) {
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const data = fs.readFileSync(filePath);
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Content-Length': data.length,
+        'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+      });
+      res.end(data);
+      return;
+    }
+  } catch { /* file not found — fall through to SPA fallback */ }
+
+  // SPA fallback: serve index.html for client-side routes
+  try {
+    const indexPath = path.join(DIST_DIR, 'index.html');
+    const html = fs.readFileSync(indexPath);
+    res.writeHead(200, {
+      'Content-Type': 'text/html',
+      'Content-Length': html.length,
+      'Cache-Control': 'no-cache',
+    });
+    res.end(html);
+  } catch {
+    res.writeHead(404);
+    res.end('Not found');
+  }
+}
+
 // ── HTTP server ───────────────────────────────────────────────────────────
 const server = http.createServer(async (req, res) => {
   const origin = req.headers['origin'] || '';
@@ -308,6 +375,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const pathname = url.pathname;
 
+  // API routes take priority
   for (const r of routes) {
     if (r.method !== req.method) continue;
     const params = matchPath(r.pattern, pathname);
@@ -322,12 +390,19 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Non-API requests → serve frontend static files
+  if (req.method === 'GET' && !pathname.startsWith('/api/')) {
+    return serveStatic(pathname === '/' ? '/index.html' : pathname, res);
+  }
+
   send(res, 404, { error: 'Not found' });
 });
 
 server.listen(PORT, () => {
+  const hasDist = fs.existsSync(path.join(DIST_DIR, 'index.html'));
   console.log(`\n  🟣  BioAnnot API  →  http://localhost:${PORT}/api/health`);
   console.log(`      Login:        POST /api/auth/login`);
   console.log(`      Annotations:  GET  /api/annotations`);
+  console.log(`      Frontend:     ${hasDist ? '✓ Serving from dist/' : '✗ Not built (run npm run build)'}`);
   console.log(`      Node.js ${process.version}  |  SQLite built-in  |  Zero npm deps\n`);
 });
