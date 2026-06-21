@@ -1,0 +1,455 @@
+/* ── Preprocessing Panel ──────────────────────────────────────────────── */
+
+.pp-toggle-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: rgba(30, 27, 53, 0.85);
+  color: var(--text2);
+  backdrop-filter: blur(8px);
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.pp-toggle-btn:hover {
+  background: var(--bg5);
+  border-color: var(--accent-border);
+  color: var(--text-h);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.2);
+}
+
+.pp-toggle-btn.active {
+  background: linear-gradient(135deg, var(--accent-dim), var(--accent));
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.4);
+}
+
+.pp-toggle-icon {
+  font-size: 0.85rem;
+  transition: transform 0.3s;
+}
+
+.pp-toggle-btn.active .pp-toggle-icon {
+  transform: rotate(180deg);
+}
+
+/* ── Panel container ───────────────────────────────────────────────────── */
+
+.pp-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 300px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg,
+    rgba(15, 13, 26, 0.96) 0%,
+    rgba(10, 8, 18, 0.98) 100%
+  );
+  border-left: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.pp-panel.open {
+  transform: translateX(0);
+}
+
+/* Decorative edge shimmer */
+.pp-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg,
+    transparent 0%,
+    var(--accent-border) 25%,
+    var(--secondary) 50%,
+    var(--accent-border) 75%,
+    transparent 100%
+  );
+  opacity: 0.4;
+  z-index: 1;
+}
+
+.pp-panel-header {
+  flex-shrink: 0;
+  padding: 0.85rem 1rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, var(--bg2) 0%, var(--bg3) 100%);
+}
+
+.pp-panel-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, var(--text-h) 0%, var(--accent-bright) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 0;
+}
+
+.pp-panel-subtitle {
+  font-size: 0.65rem;
+  color: var(--text);
+  opacity: 0.6;
+  margin-top: 2px;
+}
+
+.pp-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem 1rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* ── Presets section ──────────────────────────────────────────────────── */
+
+.pp-section-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+  opacity: 0.6;
+  margin-bottom: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.pp-presets-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.pp-preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.5rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg3);
+  color: var(--text2);
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s;
+  text-align: center;
+}
+
+.pp-preset-card:hover {
+  background: var(--bg5);
+  border-color: var(--accent-border);
+  color: var(--text-h);
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.12);
+}
+
+.pp-preset-card.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent-bright);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.pp-preset-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.pp-preset-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.pp-preset-desc {
+  font-size: 0.57rem;
+  color: var(--text);
+  opacity: 0.55;
+  line-height: 1.3;
+  margin-top: 1px;
+}
+
+/* ── Divider ──────────────────────────────────────────────────────────── */
+
+.pp-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border2), transparent);
+  margin: 0.5rem 0;
+  border: none;
+}
+
+/* ── Slider controls ──────────────────────────────────────────────────── */
+
+.pp-control {
+  margin-bottom: 0.15rem;
+}
+
+.pp-control-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.2rem;
+}
+
+.pp-control-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text2);
+}
+
+.pp-control-value {
+  font-size: 0.65rem;
+  font-family: var(--mono);
+  color: var(--accent-bright);
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 1.6;
+}
+
+.pp-control-desc {
+  font-size: 0.6rem;
+  color: var(--text);
+  opacity: 0.5;
+  line-height: 1.35;
+  margin-top: 0.2rem;
+  margin-bottom: 0.35rem;
+}
+
+/* Custom range slider */
+.pp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--bg5) 0%, var(--border2) 100%);
+  outline: none;
+  cursor: pointer;
+  margin: 0.25rem 0 0;
+}
+
+.pp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-bright), var(--accent));
+  border: 2px solid var(--bg2);
+  box-shadow: 0 0 6px rgba(168, 85, 247, 0.4);
+  cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+
+.pp-slider::-webkit-slider-thumb:hover {
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.6);
+  transform: scale(1.15);
+}
+
+.pp-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-bright), var(--accent));
+  border: 2px solid var(--bg2);
+  box-shadow: 0 0 6px rgba(168, 85, 247, 0.4);
+  cursor: pointer;
+}
+
+/* ── Toggle controls ──────────────────────────────────────────────────── */
+
+.pp-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0;
+}
+
+.pp-toggle-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pp-toggle-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text2);
+}
+
+.pp-toggle-desc {
+  font-size: 0.6rem;
+  color: var(--text);
+  opacity: 0.5;
+  line-height: 1.35;
+  margin-top: 0.15rem;
+}
+
+/* Toggle switch */
+.pp-toggle-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-left: 0.75rem;
+}
+
+.pp-toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.pp-toggle-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--bg5);
+  border: 1px solid var(--border2);
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.pp-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: all 0.2s;
+}
+
+.pp-toggle-switch input:checked + .pp-toggle-track {
+  background: var(--accent);
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.3);
+}
+
+.pp-toggle-switch input:checked + .pp-toggle-track::after {
+  left: 18px;
+  background: #fff;
+}
+
+/* ── Action buttons ──────────────────────────────────────────────────── */
+
+.pp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+.pp-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--bg3);
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.18s;
+  text-align: left;
+}
+
+.pp-action-btn:hover {
+  background: var(--bg5);
+  border-color: var(--accent-border);
+  color: var(--text-h);
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.12);
+}
+
+.pp-action-btn .pp-btn-icon {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.pp-action-btn .pp-btn-text {
+  flex: 1;
+}
+
+.pp-action-btn .pp-btn-label {
+  font-weight: 700;
+  display: block;
+}
+
+.pp-action-btn .pp-btn-desc {
+  font-size: 0.58rem;
+  color: var(--text);
+  opacity: 0.55;
+  display: block;
+  margin-top: 1px;
+  line-height: 1.3;
+}
+
+/* Reset button — distinct danger style */
+.pp-reset-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid rgba(244, 63, 94, 0.3);
+  border-radius: 8px;
+  background: rgba(244, 63, 94, 0.06);
+  color: var(--danger);
+  cursor: pointer;
+  transition: all 0.18s;
+  margin-top: 0.4rem;
+}
+
+.pp-reset-btn:hover {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.5);
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.15);
+}
+
+/* ── Indicator dot (shows when filters are active) ───────────────────── */
+
+.pp-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success);
+  animation: pp-dot-pulse 2s ease-in-out infinite;
+}
+
+@keyframes pp-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.5; }
+}

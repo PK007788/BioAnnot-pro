@@ -3,6 +3,8 @@ import { Stage, Layer, Image as KonvaImage, Line, Rect, Circle, Text } from 'rea
 import type Konva from 'konva';
 import type { ImageAnnotation, BboxAnnotation, PolygonAnnotation } from '../../types/annotations';
 import { apiGetImage, apiSetImage } from '../../utils/api';
+import { usePreprocessing } from '../../hooks/usePreprocessing';
+import { PreprocessingPanel } from './PreprocessingPanel';
 import './ImageViewer.css';
 
 interface ImageViewerProps {
@@ -39,6 +41,25 @@ export function ImageViewer({
   const stageRef = useRef<Konva.Stage>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageSize, setStageSize] = useState({ width: 800, height: 500 });
+
+  // ── Preprocessing (visual-only filters) ─────────────────────────────
+  const pp = usePreprocessing();
+  const [ppOpen, setPpOpen] = useState(false);
+  const imageNodeRef = useRef<Konva.Image | null>(null);
+
+  // Re-cache the image node whenever filters or the image change
+  useEffect(() => {
+    const node = imageNodeRef.current;
+    if (!node || !imageElement) return;
+    if (pp.hasFilters) {
+      // Optimize caching canvas size to prevent lag on very large images
+      const maxDim = Math.max(imageSize?.width || 0, imageSize?.height || 0);
+      const pixelRatio = maxDim > 1200 ? 1200 / maxDim : 1;
+      node.cache({ pixelRatio });
+    } else {
+      try { node.clearCache(); } catch { /* no cache to clear */ }
+    }
+  }, [imageElement, imageSize, pp.filters, pp.filterAttrs, pp.hasFilters, pp.oneShotRev]);
 
   const safeW = Math.max(1, stageSize.width);
   const safeH = Math.max(1, stageSize.height);
@@ -363,6 +384,7 @@ export function ImageViewer({
           <span style={{ fontSize: '0.78rem', opacity: 0.5 }}>Scroll to zoom · Drag in select mode to pan</span>
         </div>
       ) : (
+        <div className="image-viewer-body">
         <div
           ref={containerRef}
           className="image-stage-wrap"
@@ -384,11 +406,28 @@ export function ImageViewer({
             onDblClick={handleStageDblClick}
             onDragEnd={(e) => { const s = e.target; setStagePos({ x: s.x(), y: s.y() }); }}
           >
+            {/* Image layer — filters apply only here */}
             <Layer>
               {imageElement && (
-                <KonvaImage image={imageElement} width={imageSize.width} height={imageSize.height} listening={false} />
+                <KonvaImage
+                  ref={(node) => { imageNodeRef.current = node; }}
+                  image={imageElement}
+                  width={imageSize.width}
+                  height={imageSize.height}
+                  listening={false}
+                  filters={pp.hasFilters ? pp.filters : undefined}
+                  brightness={pp.filterAttrs.brightness}
+                  contrast={pp.filterAttrs.contrast}
+                  saturation={pp.filterAttrs.saturation}
+                  sharpenAmount={pp.filterAttrs.sharpenAmount}
+                  gammaValue={pp.filterAttrs.gammaValue}
+                  opacity={pp.filterAttrs.opacity}
+                />
               )}
+            </Layer>
 
+            {/* Annotation layer — completely unaffected by image filters */}
+            <Layer>
               {/* Completed bboxes */}
               {bboxAnnotations.map((a) => {
                 const c = a.color ?? '#00d4ff';
@@ -490,6 +529,10 @@ export function ImageViewer({
               )}
             </Layer>
           </Stage>
+        </div>
+
+        {/* Preprocessing panel overlay */}
+        <PreprocessingPanel pp={pp} open={ppOpen} onToggle={() => setPpOpen((v) => !v)} />
         </div>
       )}
     </div>

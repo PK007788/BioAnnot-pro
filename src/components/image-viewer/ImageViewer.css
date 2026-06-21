@@ -143,3 +143,11 @@
 }
 
 .image-stage-wrap canvas { display: block; }
+
+/* ── Image viewer body (stage + preprocessing panel overlay) ─────── */
+.image-viewer-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
