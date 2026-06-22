@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { Stage, Layer, Image as KonvaImage, Line, Rect, Circle, Text } from 'react-konva';
-import type Konva from 'konva';
+import Konva from 'konva';
 import type { ImageAnnotation, BboxAnnotation, PolygonAnnotation } from '../../types/annotations';
 import { apiGetImage, apiSetImage } from '../../utils/api';
 import { usePreprocessing } from '../../hooks/usePreprocessing';
@@ -348,13 +348,53 @@ export function ImageViewer({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    if (options?.enhanced && imageNodeRef.current) {
+    if (options?.enhanced && imageElement && pp.hasFilters) {
       try {
-        const enhancedCanvas = imageNodeRef.current.toCanvas({
+        // Create an offscreen Konva Stage and Layer to render the enhanced image
+        // at 1:1 scale, ignoring the zoom/pan of the active interactive Stage.
+        const tempStage = new Konva.Stage({
           width: imageSize.width,
           height: imageSize.height,
         });
+        const tempLayer = new Konva.Layer();
+        tempStage.add(tempLayer);
+
+        const tempImageNode = new Konva.Image({
+          image: imageElement,
+          width: imageSize.width,
+          height: imageSize.height,
+        });
+        tempLayer.add(tempImageNode);
+
+        // Apply pre-processing filters and attributes to the temporary node
+        if (pp.filters) {
+          tempImageNode.filters(pp.filters);
+        }
+        tempImageNode.setAttrs({
+          brightness: pp.filterAttrs.brightness,
+          contrast: pp.filterAttrs.contrast,
+          saturation: pp.filterAttrs.saturation,
+          sharpenAmount: pp.filterAttrs.sharpenAmount,
+          gammaValue: pp.filterAttrs.gammaValue,
+          opacity: pp.filterAttrs.opacity,
+        });
+
+        // Cache the node to apply filters at 1:1 resolution
+        tempImageNode.cache({ pixelRatio: 1 });
+        tempLayer.draw();
+
+        const enhancedCanvas = tempImageNode.toCanvas({
+          width: imageSize.width,
+          height: imageSize.height,
+          pixelRatio: 1,
+        });
+
         ctx.drawImage(enhancedCanvas, 0, 0, imageSize.width, imageSize.height);
+
+        // Clean up temporary Konva objects
+        tempImageNode.destroy();
+        tempLayer.destroy();
+        tempStage.destroy();
       } catch (err) {
         console.error('Failed to draw enhanced image, falling back to original:', err);
         ctx.drawImage(imageElement, 0, 0, imageSize.width, imageSize.height);
