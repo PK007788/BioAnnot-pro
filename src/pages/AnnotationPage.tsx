@@ -265,6 +265,7 @@ export function AnnotationPage({ user, onLogout }: Props) {
           <>
             <span className="shortcut-item"><kbd className="kbd">B</kbd> Box</span>
             <span className="shortcut-item"><kbd className="kbd">G</kbd> Polygon</span>
+            <span className="shortcut-item"><kbd className="kbd">Ctrl K</kbd> Close poly</span>
             <span className="shortcut-item"><kbd className="kbd">DblClick</kbd> Close poly</span>
             <span className="shortcut-item"><kbd className="kbd">Esc</kbd> Cancel</span>
           </>

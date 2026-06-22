@@ -5,6 +5,7 @@ import type { ImageAnnotation, BboxAnnotation, PolygonAnnotation } from '../../t
 import { apiGetImage, apiSetImage } from '../../utils/api';
 import { usePreprocessing } from '../../hooks/usePreprocessing';
 import { PreprocessingPanel } from './PreprocessingPanel';
+import * as UTIF from 'utif';
 import './ImageViewer.css';
 
 interface ImageViewerProps {
@@ -129,31 +130,83 @@ export function ImageViewer({
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const url = URL.createObjectURL(file);
-      // Don't manually revoke imageUrl here — the useEffect cleanup handles it
-      // when imageUrl state changes, preventing a double-revoke.
-      setImageUrl(url);
-      setImageSize(null);
-      setImageElement(null);
-      setStageScale(1);
-      setStagePos({ x: 0, y: 0 });
-      const img = new window.Image();
-      img.onload = () => {
-        setImageElement(img);
-        setImageSize({ width: img.width, height: img.height });
-        // Reviewers (read-only) load an image to review existing annotations,
-        // so keep the labels visible. Only annotators start from a clean slate.
-        if (!readOnly) onClearAnnotations();
-      };
-      img.src = url;
 
-      // Annotators persist the image to the server so reviewers can see it.
-      if (!readOnly) {
+      const isTiff = file.name.toLowerCase().endsWith('.tif') || file.name.toLowerCase().endsWith('.tiff');
+
+      if (isTiff) {
         const reader = new FileReader();
-        reader.onload = () => {
-          apiSetImage(String(reader.result), file.name).catch(() => { /* ignore */ });
+        reader.onload = (event) => {
+          try {
+            const buffer = event.target?.result as ArrayBuffer;
+            const ifds = UTIF.decode(buffer);
+            if (ifds.length === 0) {
+              alert('No image pages found in the TIFF file.');
+              return;
+            }
+            const firstPage = ifds[0];
+            UTIF.decodeImage(buffer, firstPage);
+            const rgba = UTIF.toRGBA8(firstPage);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = firstPage.width;
+            canvas.height = firstPage.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const imgData = ctx.createImageData(firstPage.width, firstPage.height);
+            imgData.data.set(rgba);
+            ctx.putImageData(imgData, 0, 0);
+
+            const pngDataUrl = canvas.toDataURL('image/png');
+
+            // Set state locally
+            setImageUrl(pngDataUrl);
+            setImageSize(null);
+            setImageElement(null);
+            setStageScale(1);
+            setStagePos({ x: 0, y: 0 });
+
+            const img = new window.Image();
+            img.onload = () => {
+              setImageElement(img);
+              setImageSize({ width: img.width, height: img.height });
+              if (!readOnly) onClearAnnotations();
+            };
+            img.src = pngDataUrl;
+
+            // Upload converted png to server
+            if (!readOnly) {
+              apiSetImage(pngDataUrl, file.name).catch(() => { /* ignore */ });
+            }
+          } catch (err) {
+            console.error('Error decoding TIFF:', err);
+            alert('Failed to load TIFF image. Ensure it is a valid TIF/TIFF file.');
+          }
         };
-        reader.readAsDataURL(file);
+        reader.readAsArrayBuffer(file);
+      } else {
+        const url = URL.createObjectURL(file);
+        setImageUrl(url);
+        setImageSize(null);
+        setImageElement(null);
+        setStageScale(1);
+        setStagePos({ x: 0, y: 0 });
+
+        const img = new window.Image();
+        img.onload = () => {
+          setImageElement(img);
+          setImageSize({ width: img.width, height: img.height });
+          if (!readOnly) onClearAnnotations();
+        };
+        img.src = url;
+
+        if (!readOnly) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            apiSetImage(String(reader.result), file.name).catch(() => { /* ignore */ });
+          };
+          reader.readAsDataURL(file);
+        }
       }
 
       e.target.value = '';
@@ -269,19 +322,25 @@ export function ImageViewer({
     setDrawing(null);
   }, [drawing, currentLabel, activeColor, onAddAnnotation]);
 
-  // Escape cancels current drawing
+  // Keyboard shortcuts in ImageViewer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDrawing(null);
+      
+      // Ctrl + K closes polygon shape
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        closePolygon();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [closePolygon]);
 
   const bboxAnnotations = annotations.filter((a): a is BboxAnnotation => a.type === 'bbox');
   const polygonAnnotations = annotations.filter((a): a is PolygonAnnotation => a.type === 'polygon');
 
-  const handleDownload = useCallback(() => {
+  const handleDownload = useCallback((options?: { enhanced?: boolean }) => {
     if (!imageElement || !imageSize) return;
     const canvas = document.createElement('canvas');
     canvas.width  = imageSize.width;
@@ -289,7 +348,20 @@ export function ImageViewer({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.drawImage(imageElement, 0, 0, imageSize.width, imageSize.height);
+    if (options?.enhanced && imageNodeRef.current) {
+      try {
+        const enhancedCanvas = imageNodeRef.current.toCanvas({
+          width: imageSize.width,
+          height: imageSize.height,
+        });
+        ctx.drawImage(enhancedCanvas, 0, 0, imageSize.width, imageSize.height);
+      } catch (err) {
+        console.error('Failed to draw enhanced image, falling back to original:', err);
+        ctx.drawImage(imageElement, 0, 0, imageSize.width, imageSize.height);
+      }
+    } else {
+      ctx.drawImage(imageElement, 0, 0, imageSize.width, imageSize.height);
+    }
 
     for (const a of polygonAnnotations) {
       const c = a.color ?? '#00d4ff';
@@ -325,7 +397,7 @@ export function ImageViewer({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href     = url;
-      link.download = 'annotated.png';
+      link.download = options?.enhanced ? 'annotated_enhanced.png' : 'annotated.png';
       link.click();
       URL.revokeObjectURL(url);
     }, 'image/png');
@@ -345,7 +417,7 @@ export function ImageViewer({
       <div className="image-viewer-toolbar">
         <label className="file-label">
           <span className="file-upload-btn">↑ Load image</span>
-          <input type="file" accept="image/*" onChange={handleFileSelect} aria-label="Load image file" />
+          <input type="file" accept="image/*, .tif, .tiff" onChange={handleFileSelect} aria-label="Load image file" />
         </label>
 
         {activeTool === 'polygon' && drawing?.type === 'polygon' && (
@@ -360,14 +432,24 @@ export function ImageViewer({
         )}
 
         {imageUrl && imageSize && (
-          <button
-            type="button"
-            className="download-annotated-btn"
-            onClick={handleDownload}
-            title="Download annotated image as PNG"
-          >
-            ↓ Download
-          </button>
+          <>
+            <button
+              type="button"
+              className="download-annotated-btn"
+              onClick={() => handleDownload({ enhanced: false })}
+              title="Download original image with annotations (default)"
+            >
+              ↓ Download
+            </button>
+            <button
+              type="button"
+              className="download-annotated-btn enhanced-download"
+              onClick={() => handleDownload({ enhanced: true })}
+              title="Download enhanced image with annotations"
+            >
+              ✨ Download Enhanced
+            </button>
+          </>
         )}
 
         {imageUrl && (
