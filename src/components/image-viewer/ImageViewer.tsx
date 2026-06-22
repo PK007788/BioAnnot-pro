@@ -348,42 +348,33 @@ export function ImageViewer({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    if (options?.enhanced && imageElement && pp.hasFilters) {
+    if (options?.enhanced && imageNodeRef.current && stageRef.current && pp.hasFilters) {
       try {
-        // Create an offscreen Konva Stage and Layer to render the enhanced image
-        // at 1:1 scale, ignoring the zoom/pan of the active interactive Stage.
-        const tempStage = new Konva.Stage({
-          width: imageSize.width,
-          height: imageSize.height,
-        });
-        const tempLayer = new Konva.Layer();
-        tempStage.add(tempLayer);
+        const stage = stageRef.current;
+        const node = imageNodeRef.current;
 
-        const tempImageNode = new Konva.Image({
-          image: imageElement,
-          width: imageSize.width,
-          height: imageSize.height,
-        });
-        tempLayer.add(tempImageNode);
+        // Save original stage transforms
+        const oldScaleX = stage.scaleX();
+        const oldScaleY = stage.scaleY();
+        const oldX = stage.x();
+        const oldY = stage.y();
 
-        // Apply pre-processing filters and attributes to the temporary node
-        if (pp.filters) {
-          tempImageNode.filters(pp.filters);
-        }
-        tempImageNode.setAttrs({
-          brightness: pp.filterAttrs.brightness,
-          contrast: pp.filterAttrs.contrast,
-          saturation: pp.filterAttrs.saturation,
-          sharpenAmount: pp.filterAttrs.sharpenAmount,
-          gammaValue: pp.filterAttrs.gammaValue,
-          opacity: pp.filterAttrs.opacity,
-        });
+        // Temporarily reset stage scale and position to 1:1 at origin (0, 0)
+        // so that toCanvas() doesn't inherit panning or zoom transformations.
+        stage.scaleX(1);
+        stage.scaleY(1);
+        stage.x(0);
+        stage.y(0);
 
-        // Cache the node to apply filters at 1:1 resolution
-        tempImageNode.cache({ pixelRatio: 1 });
-        tempLayer.draw();
+        // Temporarily clear optimized cache and cache at pixelRatio: 1 for maximum quality
+        node.clearCache();
+        node.cache({ pixelRatio: 1 });
 
-        const enhancedCanvas = tempImageNode.toCanvas({
+        // Force a redraw of the stage with these temporary transforms
+        stage.draw();
+
+        // Export the node to a canvas at 1:1 scale
+        const enhancedCanvas = node.toCanvas({
           width: imageSize.width,
           height: imageSize.height,
           pixelRatio: 1,
@@ -391,10 +382,20 @@ export function ImageViewer({
 
         ctx.drawImage(enhancedCanvas, 0, 0, imageSize.width, imageSize.height);
 
-        // Clean up temporary Konva objects
-        tempImageNode.destroy();
-        tempLayer.destroy();
-        tempStage.destroy();
+        // Restore original stage transforms
+        stage.scaleX(oldScaleX);
+        stage.scaleY(oldScaleY);
+        stage.x(oldX);
+        stage.y(oldY);
+
+        // Restore optimized caching on the image node
+        node.clearCache();
+        const maxDim = Math.max(imageSize.width, imageSize.height);
+        const pixelRatio = maxDim > 1200 ? 1200 / maxDim : 1;
+        node.cache({ pixelRatio });
+
+        // Redraw stage to restore original view
+        stage.draw();
       } catch (err) {
         console.error('Failed to draw enhanced image, falling back to original:', err);
         ctx.drawImage(imageElement, 0, 0, imageSize.width, imageSize.height);
